@@ -1,0 +1,56 @@
+
+name: Unzip and Deploy Website
+
+on:
+  push:
+    paths:
+      - "*.zip"
+      - ".github/workflows/unzip-deploy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Find and Extract ZIP
+        run: |
+          ZIP_FILE=$(find . -maxdepth 1 -name "*.zip" | head -n 1)
+
+          if [ -z "$ZIP_FILE" ]; then
+            echo "No ZIP file found!"
+            exit 1
+          fi
+
+          mkdir -p docs
+          unzip -o "$ZIP_FILE" -d extracted
+
+          if [ -f "extracted/index.html" ]; then
+            cp -r extracted/. docs/
+          else
+            FOUND=$(find extracted -name index.html -print -quit)
+
+            if [ -z "$FOUND" ]; then
+              echo "index.html not found!"
+              exit 1
+            fi
+
+            ROOT=$(dirname "$FOUND")
+            cp -r "$ROOT"/. docs/
+          fi
+
+      - name: Upload Pages Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+      - name: Deploy to GitHub Pages
+        uses: actions/deploy-pages@v4
